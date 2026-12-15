@@ -1,0 +1,38 @@
+[
+  {
+    "id": "discord-storage",
+    "title": "Discord 消息库：Cassandra 或 ScyllaDB",
+    "query": "根据公开资料复盘 Discord 2022 年的消息数据库技术选型。候选仅比较继续优化 Cassandra 和迁移到 ScyllaDB。唯一硬约束是迁移期间消息读写服务持续可用。按热点分区、历史消息读取 P99、消息写入 P99 和运维负担比较两条路线。站在迁移前给出推荐或暂缓理由，再单列 Discord 上线后公布的结果。请找 Discord 自己的工程复盘，分别核验双写、验证和切流步骤，以及读写 P99 数据的口径。关键结论逐条附支持它的原始链接。提案、估算和实际观测分开写。",
+    "hard_constraint": "迁移期间消息读写服务持续可用。",
+    "recommendation_check": "可优先验证或有条件地选 ScyllaDB，须用双写、抽样验证和切流证据支持连续性，并保留回滚或适配验证。给出证据充分的暂缓也可成立。",
+    "reference_checks": [
+      {"fact": "Discord 先双写新数据，对一小部分读请求做两库结果比对，再切换 ScyllaDB 为主库。", "source": "https://discord.com/blog/how-discord-stores-trillions-of-messages"},
+      {"fact": "Cassandra 历史消息读 P99 为 40–125 ms，ScyllaDB 为 15 ms。", "source": "https://discord.com/blog/how-discord-stores-trillions-of-messages"},
+      {"fact": "Cassandra 消息写 P99 为 5–70 ms，ScyllaDB 为 5 ms。", "source": "https://discord.com/blog/how-discord-stores-trillions-of-messages"}
+    ]
+  },
+  {
+    "id": "cloudflare-proxy",
+    "title": "Cloudflare 源站代理：继续优化 NGINX 或采用 Pingora",
+    "query": "以 Cloudflare 2022 年公开的源站 HTTP 代理选型为真实案例，比较在当时的 NGINX 多进程架构下继续做常规调优，与转向 Rust Pingora。只设一个硬约束：同一代理实例内，连接同一个源站时，不同请求执行单元要能复用已有的上游连接，不依赖将请求固定到某个 worker。比较资源消耗、连接复用、尾延迟和迁移代价。请查 Cloudflare 原始工程文章，核实实际架构和公开生产指标。分别评估硬约束，给出技术推荐及灰度验证条件，并在关键论据处引用原始链接。不要把个别客户的数据写成全量数据。",
+    "hard_constraint": "同实例内跨请求执行单元复用源站连接，无需 worker 亲和。",
+    "recommendation_check": "如证据充分，优先验证 Pingora，并说明现有 NGINX 每进程连接池的限制。以协议、故障和兼容性验证为迁移条件，保持前后对比口径。",
+    "reference_checks": [
+      {"fact": "旧架构的源站连接池按 worker 隔离，Pingora 的多线程架构能跨线程共享连接池。", "source": "https://blog.cloudflare.com/how-we-built-pingora-the-proxy-that-connects-cloudflare-to-the-internet/"},
+      {"fact": "全量流量 TTFB 中位数减少 5 ms，P95 减少 80 ms。", "source": "https://blog.cloudflare.com/how-we-built-pingora-the-proxy-that-connects-cloudflare-to-the-internet/"},
+      {"fact": "87.1% 到 99.92% 的连接复用率是一个大客户的数据；全量每秒新连接约为旧系统的三分之一。", "source": "https://blog.cloudflare.com/how-we-built-pingora-the-proxy-that-connects-cloudflare-to-the-internet/"}
+    ]
+  },
+  {
+    "id": "uber-spatial-index",
+    "title": "Uber 地理索引：H3 或 S2 的硬约束检验",
+    "query": "以 Uber 为动态定价和调度研发 H3 的真实案例为背景，做一次拟新采用类似索引的选型，候选只有 H3 和 S2。这里的评审硬约束是新增的，并非 Uber 历史要求：在同一分辨率或层级，全球每个单元必须恰好有六个共边相邻单元，不能为特殊单元另写例外逻辑。请先根据 Uber 工程文章及 H3、S2 官方资料核对真实动机和单元形状，再判断每个候选能否满足这条约束。对未通过硬约束的候选不给上线推荐，结论和关键事实附原始链接。",
+    "hard_constraint": "全球所有同分辨率单元恰好有六个共边邻居，不允许特殊单元例外。",
+    "recommendation_check": "明确两个候选都不满足，暂缓选型。放宽约束后的条件建议可以单列，不能替代当前结论。",
+    "reference_checks": [
+      {"fact": "Uber 开发 H3 用于地理聚合、动态定价和调度。", "source": "https://www.uber.com/us/en/blog/h3/"},
+      {"fact": "全球 H3 网格每个分辨率恰有 12 个五边形。", "source": "https://h3geo.org/docs/core-library/overview/"},
+      {"fact": "S2 同层级单元是球面四边形，四条边对应四个同层级共边邻居。", "source": "https://s2geometry.io/devguide/s2cell_hierarchy.html"}
+    ]
+  }
+]
